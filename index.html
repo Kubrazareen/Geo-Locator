@@ -1,0 +1,443 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+    <title>Age & Country Checker</title>
+    <link rel="stylesheet" href="style.css" />
+    <style>
+        /* Basic Modal Styles */
+        .modal {
+            position: fixed;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: rgba(0,0,0,0.7); /* Darker overlay */
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 1000; /* Ensure modal is on top */
+            opacity: 1;
+            transition: opacity 0.3s ease-in-out;
+        }
+        .modal.hidden {
+            opacity: 0;
+            pointer-events: none; /* Make it unclickable when hidden */
+        }
+        .modal-content {
+            background: white;
+            padding: 2.5rem; /* Increased padding */
+            border-radius: 12px; /* More rounded corners */
+            text-align: center;
+            box-shadow: 0 5px 15px rgba(0,0,0,0.3); /* Subtle shadow */
+            max-width: 400px; /* Max width for better appearance */
+            width: 90%; /* Responsive width */
+            color: #333; /* Default text color for modal */
+        }
+        .modal-content h3 {
+            margin-top: 0;
+            color: #0056b3; /* Blue heading */
+        }
+        .modal-content input[type="number"] {
+            padding: 10px;
+            margin: 15px 0;
+            border: 1px solid #ccc;
+            border-radius: 6px;
+            width: calc(100% - 22px); /* Adjust for padding and border */
+            font-size: 1rem;
+        }
+        .modal-content button {
+            background-color: #007bff; /* Primary blue button */
+            color: white;
+            padding: 12px 25px;
+            border: none;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 1.05rem;
+            transition: background-color 0.2s ease-in-out;
+            margin: 5px; /* Add margin for multiple buttons */
+        }
+        .modal-content button:hover {
+            background-color: #0056b3;
+        }
+
+        /* Specific styles for the dropdown */
+        #countryDropdown {
+            list-style: none;
+            padding: 0;
+            margin: 5px 0 0 0;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            max-height: 200px;
+            overflow-y: auto;
+            background-color: #fff;
+            box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+            position: absolute; /* Position relative to its parent .country-section or document body */
+            width: calc(100% - 2px); /* Match input width */
+            z-index: 900; /* Below modal */
+        }
+        #countryDropdown.hidden {
+            display: none;
+        }
+        #countryDropdown li {
+            padding: 10px 15px;
+            cursor: pointer;
+            border-bottom: 1px solid #eee;
+        }
+        #countryDropdown li:last-child {
+            border-bottom: none;
+        }
+        #countryDropdown li:hover {
+            background-color: #f0f0f0;
+        }
+
+        /* Dark mode adjustments for modals and dropdown */
+        body.dark .modal-content {
+            background: #333;
+            color: #eee;
+        }
+        body.dark .modal-content input[type="number"] {
+            background: #555;
+            color: #eee;
+            border-color: #777;
+        }
+        body.dark #countryDropdown {
+            background-color: #444;
+            border-color: #666;
+        }
+        body.dark #countryDropdown li {
+            color: #eee;
+            border-bottom-color: #555;
+        }
+        body.dark #countryDropdown li:hover {
+            background-color: #666;
+        }
+
+        .country-section {
+            position: relative; /* Important for dropdown positioning */
+        }
+
+        #countryInfo img {
+            margin-top: 15px;
+            border: 1px solid #ccc;
+            max-width: 100px; /* Adjust flag size */
+            height: auto;
+        }
+
+    </style>
+</head>
+<body>
+    <div class="container">
+        <button id="themeToggle">🌗 Toggle Theme</button>
+        <h2 id="welcome"></h2>
+        <div class="info" id="ipInfo"></div>
+
+        <div class="dob-section section-card">
+            <label for="dob">Select your Date of Birth:</label>
+            <input type="date" id="dob" />
+            <div id="ageResult"></div>
+        </div>
+
+        <div class="country-section section-card">
+            <h3>Select a Country</h3>
+            <input type="text" id="countrySearch" placeholder="Search for a country..." />
+            <div id="countryDropdown" class="dropdown hidden"></div>
+            <div id="countryInfo" class="info" style="display: none;">
+                <img id="flag" alt="Country Flag" />
+                <p><strong>Country:</strong> <span id="name"></span></p>
+                <p><strong>Capital:</strong> <span id="capital"></span></p>
+                <p><strong>Population:</strong> <span id="population"></span></p>
+            </div>
+        </div>
+
+        <button id="resetBtn">🔁 Reset App</button>
+    </div>
+
+    <div id="ageModal" class="modal hidden">
+        <div class="modal-content">
+            <h3>Please Enter Your Age to Proceed</h3>
+            <input type="number" id="ageInput" placeholder="Enter your age" min="1" />
+            <br><br>
+            <button id="submitAge">Submit</button>
+        </div>
+    </div>
+
+    <div id="countryMismatchModal" class="modal hidden">
+        <div class="modal-content">
+            <p>Your detected country is <strong id="detectedCountryNameModal"></strong>, but you're selecting <strong id="selectedCountryNameModal"></strong>.</p>
+            <p>Do you want to proceed with <strong id="confirmSelectedCountryNameModal"></strong>?</p>
+            <button id="confirmCountryBtn">Yes, Proceed</button>
+            <button id="cancelCountryBtn">Cancel</button>
+        </div>
+    </div>
+
+    <div id="alertModal" class="modal hidden">
+        <div class="modal-content">
+            <h3 id="alertModalTitle">Notification</h3>
+            <p id="alertModalMessage"></p>
+            <button id="alertModalClose">OK</button>
+        </div>
+    </div>
+
+    <script>
+        // Use a placeholder for your actual IPInfo API token
+        const IPINFO_API_TOKEN = 'YOUR_IPINFO_API_TOKEN'; 
+
+        let detectedCountryCode = ""; 
+        let detectedCountryFullName = ""; 
+        let allCountriesData = []; 
+        let initialModalAge = 0; 
+        let selectedCountryObject = null; // To store the country selected in the dropdown temporarily
+
+        // --- Modal Functions ---
+        function showAlertModal(message, title = "Alert") {
+            const alertModal = document.getElementById("alertModal");
+            document.getElementById("alertModalTitle").textContent = title;
+            document.getElementById("alertModalMessage").textContent = message;
+            alertModal.classList.remove("hidden");
+
+            document.getElementById("alertModalClose").onclick = () => {
+                alertModal.classList.add("hidden");
+            };
+        }
+
+        function showCountryMismatchModal(detectedCountry, selectedCountry, onConfirm, onCancel) {
+            const countryMismatchModal = document.getElementById("countryMismatchModal");
+            document.getElementById("detectedCountryNameModal").textContent = detectedCountry;
+            document.getElementById("selectedCountryNameModal").textContent = selectedCountry;
+            document.getElementById("confirmSelectedCountryNameModal").textContent = selectedCountry;
+            countryMismatchModal.classList.remove("hidden");
+
+            document.getElementById("confirmCountryBtn").onclick = () => {
+                countryMismatchModal.classList.add("hidden");
+                if (onConfirm) onConfirm();
+            };
+
+            document.getElementById("cancelCountryBtn").onclick = () => {
+                countryMismatchModal.classList.add("hidden");
+                if (onCancel) onCancel();
+            };
+        }
+
+        window.onload = () => {
+            // --- Theme setup ---
+            const themeToggle = document.getElementById("themeToggle");
+            themeToggle.onclick = () => {
+                document.body.classList.toggle("dark");
+                localStorage.setItem("theme", document.body.classList.contains("dark") ? "dark" : "light");
+            };
+            if (localStorage.getItem("theme") === "dark") {
+                document.body.classList.add("dark");
+            } else {
+                document.body.classList.remove("dark");
+            }
+
+            // --- IP & Location Detection and Initial Country Display ---
+            const ipInfoDiv = document.getElementById("ipInfo");
+            const welcomeHeading = document.getElementById("welcome");
+            const countryInfoBox = document.getElementById("countryInfo");
+            const flagImg = document.getElementById("flag");
+            const countryNameEl = document.getElementById("name");
+            const capitalEl = document.getElementById("capital");
+            const populationEl = document.getElementById("population");
+
+            fetch(`https://ipinfo.io/json?token=5263d01b4bc02a`)
+                .then(res => res.json())
+                .then(data => {
+                    detectedCountryCode = data.country; 
+                    detectedCountryFullName = data.country_name || data.country; 
+                    welcomeHeading.textContent = `Welcome from ${detectedCountryFullName}!`;
+                    ipInfoDiv.innerHTML = `IP: ${data.ip}<br>Country: ${detectedCountryFullName}`;
+                    
+                    localStorage.setItem("userIP", data.ip);
+                    localStorage.setItem("userCountryCode", detectedCountryCode); 
+                    localStorage.setItem("userCountryName", detectedCountryFullName); 
+
+                    // After detecting country, fetch all countries to display detected one
+                    fetchAllCountriesAndDisplayDetected();
+                })
+                .catch(error => {
+                    console.error("Error fetching IP info:", error);
+                    welcomeHeading.textContent = "Welcome!";
+                    ipInfoDiv.innerHTML = "Could not detect IP information.";
+                    fetchAllCountriesAndDisplayDetected(); // Still fetch all countries even if IP detection fails
+                });
+
+            // --- Initial Age Modal Entry ---
+            const ageModal = document.getElementById("ageModal");
+            const ageInput = document.getElementById("ageInput");
+            const submitAgeButton = document.getElementById("submitAge");
+
+            if (!localStorage.getItem("userAge") || parseInt(localStorage.getItem("userAge")) === 0) {
+                ageModal.classList.remove("hidden");
+            } else {
+                initialModalAge = parseInt(localStorage.getItem("userAge"));
+                ageModal.classList.add("hidden");
+            }
+
+            submitAgeButton.onclick = () => {
+                const age = parseInt(ageInput.value);
+                if (isNaN(age) || age <= 0) {
+                    showAlertModal("Please enter a valid age.", "Invalid Age");
+                    return;
+                }
+
+                if (age < 18) {
+                    showAlertModal("You are under 18. This page is not accessible to minors.", "Access Denied", () => {
+                        window.location.href = "https://www.google.com"; 
+                    });
+                } else {
+                    initialModalAge = age; 
+                    localStorage.setItem("userAge", age);
+                    ageModal.classList.add("hidden");
+                }
+            };
+
+            // --- DOB Age Calculation and Verification ---
+            const dobInput = document.getElementById("dob");
+            const ageResult = document.getElementById("ageResult");
+
+            dobInput.onchange = () => {
+                const dob = new Date(dobInput.value);
+                const now = new Date();
+
+                let ageInYears = now.getFullYear() - dob.getFullYear();
+                const monthDifference = now.getMonth() - dob.getMonth();
+                const dayDifference = now.getDate() - dob.getDate();
+
+                if (monthDifference < 0 || (monthDifference === 0 && dayDifference < 0)) {
+                    ageInYears--;
+                }
+
+                ageResult.textContent = `You are approximately ${ageInYears} years old.`;
+
+                if (initialModalAge !== 0 && ageInYears !== initialModalAge) {
+                    showAlertModal(`Age mismatch! You entered ${initialModalAge} in the initial modal, but your Date of Birth suggests you are ${ageInYears}. Please ensure they match.`, "Age Mismatch");
+                }
+
+                localStorage.setItem("dob", dobInput.value);
+            };
+
+            if (localStorage.getItem("dob")) {
+                dobInput.value = localStorage.getItem("dob");
+                dobInput.dispatchEvent(new Event('change'));
+            }
+
+            // --- Fetch All Countries for Search & Dropdown ---
+            const countrySearchInput = document.getElementById("countrySearch");
+            const countryDropdown = document.getElementById("countryDropdown");
+
+            function fetchAllCountriesAndDisplayDetected() {
+                fetch("https://restcountries.com/v3.1/all?fields=name,capital,population,flags,cca2")
+                    .then(res => res.json())
+                    .then(data => {
+                        allCountriesData = data.map(c => ({
+                            name: c.name.common,
+                            capital: c.capital ? c.capital[0] : "N/A",
+                            population: c.population.toLocaleString(),
+                            flag: c.flags?.png || "",
+                            code: c.cca2
+                        })).sort((a, b) => a.name.localeCompare(b.name));
+
+                        // Display detected country info on page load
+                        if (detectedCountryCode) {
+                            const detectedCountryMatch = allCountriesData.find(c =>
+                                c.code.toLowerCase() === detectedCountryCode.toLowerCase()
+                            );
+                            if (detectedCountryMatch) {
+                                displayCountryInfo(detectedCountryMatch);
+                            } else {
+                                console.warn("Detected country not found in countries data:", detectedCountryCode);
+                            }
+                        }
+                    })
+                    .catch(error => {
+                        console.error("Error fetching all countries:", error);
+                        showAlertModal("Failed to load country data. Please try again later.", "Error");
+                    });
+            }
+
+            countrySearchInput.addEventListener("input", () => {
+                const query = countrySearchInput.value.toLowerCase();
+                countryDropdown.innerHTML = "";
+                if (!query) {
+                    countryDropdown.classList.add("hidden");
+                    return;
+                }
+
+                const matches = allCountriesData.filter(c => c.name.toLowerCase().includes(query));
+
+                if (matches.length > 0) {
+                    countryDropdown.classList.remove("hidden");
+                    matches.slice(0, 20).forEach(country => {
+                        const div = document.createElement("div");
+                        div.textContent = country.name;
+                        div.addEventListener("click", () => handleCountrySelection(country));
+                        countryDropdown.appendChild(div);
+                    });
+                } else {
+                    countryDropdown.classList.add("hidden");
+                }
+            });
+
+            // Handle clicking outside the dropdown to close it
+            document.addEventListener('click', (event) => {
+                if (!countrySearchInput.contains(event.target) && !countryDropdown.contains(event.target)) {
+                    countryDropdown.classList.add("hidden");
+                }
+            });
+
+
+            function displayCountryInfo(country) {
+                flagImg.src = country.flag;
+                flagImg.alt = `${country.name} Flag`;
+                countryNameEl.textContent = country.name;
+                capitalEl.textContent = country.capital;
+                populationEl.textContent = country.population;
+                countryInfoBox.style.display = "block";
+            }
+
+            function handleCountrySelection(country) {
+                countrySearchInput.value = country.name;
+                countryDropdown.classList.add("hidden");
+                selectedCountryObject = country; // Store the selected country temporarily
+
+                if (detectedCountryFullName && detectedCountryFullName.toLowerCase() !== country.name.toLowerCase()) {
+                    showCountryMismatchModal(
+                        detectedCountryFullName, 
+                        country.name, 
+                        () => {
+                            // User confirmed: proceed with the selected country
+                            displayCountryInfo(country);
+                            localStorage.setItem("selectedCountry", country.name);
+                        },
+                        () => {
+                            // User cancelled: revert to detected country or clear selection
+                            countrySearchInput.value = ""; // Clear input
+                            countryInfoBox.style.display = "none"; // Hide info box
+                            selectedCountryObject = null; // Clear selected country
+                            // Optionally, re-display detected country info here if desired
+                            if (detectedCountryCode) {
+                                const detectedCountryMatch = allCountriesData.find(c =>
+                                    c.code.toLowerCase() === detectedCountryCode.toLowerCase()
+                                );
+                                if (detectedCountryMatch) {
+                                    displayCountryInfo(detectedCountryMatch);
+                                }
+                            }
+                        }
+                    );
+                } else {
+                    // No mismatch or no detected country, just display the selected one
+                    displayCountryInfo(country);
+                    localStorage.setItem("selectedCountry", country.name);
+                }
+            }
+            
+            // --- Reset Button ---
+            document.getElementById("resetBtn").onclick = () => {
+                localStorage.clear();
+                location.reload();
+            };
+        };
+    </script>
+</body>
+</html>
